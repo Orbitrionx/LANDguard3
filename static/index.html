@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LANDguard3 — AI Landslide Early Warning & 3D Globe GIS</title>
+  <meta name="theme-color" content="#10b981" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/static/vendor/maplibre-gl.css" />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <!-- Cosmic Starfield behind 3D Globe -->
+  <canvas id="starfield"></canvas>
+
+  <!-- Fullscreen 3D Globe & GIS Canvas -->
+  <div id="map"></div>
+
+  <!-- Minimal Left Icon Rail -->
+  <nav id="left-rail" class="glass" aria-label="Primary Tools">
+    <div class="rail-group">
+      <div class="brand-mark" id="brand-home" title="LANDguard3 — Fly to North East India">
+        <i data-lucide="mountain"></i>
+      </div>
+
+      <button class="rail-btn" data-drawer="locate" title="Locate Me">
+        <i data-lucide="crosshair"></i>
+        <span class="tooltip" data-i18n="nav_locate">Locate Me</span>
+      </button>
+
+      <button class="rail-btn" data-drawer="pins" title="Custom Pins & Search">
+        <i data-lucide="map-pin"></i>
+        <span class="tooltip" data-i18n="nav_pins">Custom Pins</span>
+      </button>
+
+      <button class="rail-btn" data-drawer="route" title="Safe Route Planner">
+        <i data-lucide="route"></i>
+        <span class="tooltip" data-i18n="nav_route">Safe Route Planner</span>
+      </button>
+
+      <button class="rail-btn" data-drawer="report" title="Report Incident">
+        <i data-lucide="alert-triangle"></i>
+        <span class="tooltip" data-i18n="nav_report">Report Incident</span>
+        <span class="rail-badge" id="offline-queue-badge" style="display:none; background:#f59e0b; color:#1f1300;">0</span>
+      </button>
+
+      <button class="rail-btn" data-drawer="hotspots" title="My Hotspots">
+        <i data-lucide="star"></i>
+        <span class="tooltip" data-i18n="nav_hotspots">My Hotspots</span>
+      </button>
+
+      <button class="rail-btn" id="open-dashboard-btn" title="Command Dashboard">
+        <i data-lucide="layout-dashboard"></i>
+        <span class="tooltip" data-i18n="nav_dashboard">Command Dashboard</span>
+      </button>
+    </div>
+
+    <div class="rail-group">
+      <button class="rail-btn demo-btn" id="load-demo-btn" title="Load Demo Data">
+        <i data-lucide="radar"></i>
+        <span class="tooltip" data-i18n="nav_demo">Load Demo Data</span>
+      </button>
+
+      <button class="rail-btn reset-btn" id="reset-map-btn" title="Reset Globe">
+        <i data-lucide="rotate-ccw"></i>
+        <span class="tooltip" data-i18n="nav_reset">Reset Map</span>
+      </button>
+
+      <button class="rail-btn" id="lang-btn" title="Language">
+        <span id="lang-btn-label">EN</span>
+        <span class="tooltip" data-i18n="nav_lang">Language</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Language Switcher Popover -->
+  <div id="lang-popover" class="glass">
+    <button class="lang-opt active" data-lang="en">English <span>EN</span></button>
+    <button class="lang-opt" data-lang="hi">हिन्दी <span>HI</span></button>
+    <button class="lang-opt" data-lang="as">অসমীয়া <span>AS</span></button>
+    <button class="lang-opt" data-lang="bn">বাংলা <span>BN</span></button>
+    <button class="lang-opt" data-lang="ne">नेपाली <span>NE</span></button>
+    <button class="lang-opt" data-lang="lus">Mizo <span>MZ</span></button>
+  </div>
+
+  <!-- Subtle Live Brand / Sync Status Pill -->
+  <div id="status-pill" class="glass">
+    <span class="status-dot" id="net-dot"></span>
+    <strong style="letter-spacing:-0.01em;">LANDguard3</strong>
+    <span style="color:var(--text-muted);" id="net-label">PS 26001 · Live RF-ML</span>
+    <button id="sync-now-btn" class="btn btn-sm btn-emerald" style="display:none; padding:3px 8px; font-size:10px;">Sync</button>
+  </div>
+
+  <!-- Left Contextual Drawer -->
+  <aside id="left-drawer" class="glass">
+    <div class="drawer-header">
+      <div class="drawer-title" id="drawer-title">
+        <i data-lucide="crosshair"></i>
+        <span>Locate Me</span>
+      </div>
+      <button class="icon-close" id="close-drawer-btn" aria-label="Close panel">
+        <i data-lucide="x"></i>
+      </button>
+    </div>
+    <div class="drawer-body" id="drawer-body">
+      <!-- Dynamic drawer content rendered by app.js -->
+    </div>
+  </aside>
+
+  <!-- Top-Right Controls & Terrain Inspection Card -->
+  <div id="top-right-stack">
+    <div class="top-toggle-row">
+      <div class="basemap-toggle glass">
+        <button class="seg-btn active" data-basemap="satellite" data-i18n="map_sat">Satellite</button>
+        <button class="seg-btn" data-basemap="dark" data-i18n="map_dark">Dark Vector</button>
+      </div>
+      <button class="mini-pill-btn glass" id="toggle-heat-btn" title="Toggle Risk Heatmap">
+        <i data-lucide="flame" style="width:13px;height:13px;"></i>
+      </button>
+      <button class="mini-pill-btn glass" id="toggle-offline-btn" title="Simulate Low-Network / Offline Mode">
+        <i data-lucide="wifi" style="width:13px;height:13px;" id="offline-icon"></i>
+      </button>
+    </div>
+
+    <!-- Weather Forecast Timeline Card -->
+    <div class="forecast-card glass">
+      <div class="forecast-head">
+        <div class="forecast-title">
+          <i data-lucide="cloud-rain" style="width:13px;height:13px;color:var(--accent-emerald-bright);"></i>
+          <span data-i18n="wx_title">WEATHER FORECAST</span>
+        </div>
+        <span class="forecast-badge" id="timeline-badge">TODAY</span>
+      </div>
+      <input type="range" id="timeline-slider" min="-1" max="3" step="1" value="0" />
+      <div class="timeline-labels" id="timeline-labels">
+        <span data-step="-1">Past</span>
+        <span data-step="0" class="active">Today</span>
+        <span data-step="1">+24h</span>
+        <span data-step="2">+48h</span>
+        <span data-step="3">+72h</span>
+      </div>
+      <div class="forecast-note" id="forecast-note">Current live risk snapshot</div>
+    </div>
+
+    <!-- Querying Telemetry Pill -->
+    <div id="telemetry-loader" class="glass">
+      <span class="spinner"></span>
+      <span data-i18n="querying">Querying Telemetry...</span>
+    </div>
+
+    <!-- Terrain Inspection Card -->
+    <div id="inspect-card" class="glass">
+      <div class="inspect-head">
+        <div>
+          <div class="inspect-kicker" data-i18n="insp_kicker">LANDSLIDE RISK</div>
+          <div class="inspect-name" id="insp-name">Terrain Inspection</div>
+          <div style="font-size:10px;color:var(--text-muted);margin-top:2px;" id="insp-coords">25.1645, 93.0168</div>
+        </div>
+        <button class="icon-close" id="close-inspect-btn"><i data-lucide="x"></i></button>
+      </div>
+
+      <div class="inspect-meta-row">
+        <span class="risk-pill risk-critical" id="insp-risk-pill">Risk: 81.2/100</span>
+        <span class="src-pill" id="insp-fs-pill">FS: 0.94</span>
+        <span class="src-pill" id="insp-src-pill">RF ML</span>
+      </div>
+
+      <div class="metric-list">
+        <div class="metric-row">
+          <div class="metric-labels"><span data-i18n="m_slope">Slope</span><span id="insp-slope">38.5°</span></div>
+          <div class="metric-bar"><div class="metric-fill" id="bar-slope" style="width:76%;background:#38bdf8;"></div></div>
+        </div>
+        <div class="metric-row">
+          <div class="metric-labels"><span data-i18n="m_rain">Rainfall (4h)</span><span id="insp-rain">72.0 mm</span></div>
+          <div class="metric-bar"><div class="metric-fill" id="bar-rain" style="width:68%;background:#60a5fa;"></div></div>
+        </div>
+        <div class="metric-row">
+          <div class="metric-labels"><span data-i18n="m_moisture">Soil Moisture</span><span id="insp-moist">86%</span></div>
+          <div class="metric-bar"><div class="metric-fill" id="bar-moist" style="width:86%;background:#f59e0b;"></div></div>
+        </div>
+        <div class="metric-row">
+          <div class="metric-labels"><span>Elevation / NDVI</span><span id="insp-elev">680 m · 0.44</span></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="inspect-kicker" style="margin-bottom:5px;">ML RISK DRIVERS</div>
+        <div class="driver-chips" id="insp-drivers"></div>
+      </div>
+
+      <div class="ai-suggestion-box">
+        <div class="ai-sug-title">
+          <i data-lucide="sparkles" style="width:12px;height:12px;"></i>
+          <span data-i18n="ai_sug">AI SAFETY SUGGESTION</span>
+        </div>
+        <div class="ai-sug-text" id="insp-advice"></div>
+      </div>
+
+      <div class="inspect-actions">
+        <button class="btn btn-ghost btn-sm" id="insp-pdf-btn">
+          <i data-lucide="file-text" style="width:13px;height:13px;"></i>
+          <span data-i18n="btn_pdf">EXPORT PDF</span>
+        </button>
+        <button class="btn btn-ghost btn-sm" id="insp-hotspot-btn">
+          <i data-lucide="star" style="width:13px;height:13px;"></i>
+          <span data-i18n="btn_hotspot">ADD HOTSPOT</span>
+        </button>
+        <button class="btn btn-danger btn-sm" id="insp-alert-btn" title="Dispatch Early Warning Alert">
+          <i data-lucide="send" style="width:13px;height:13px;"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Advisor Floating Drawer -->
+  <div id="chat-panel" class="right-floating-panel glass">
+    <div class="drawer-header">
+      <div class="drawer-title">
+        <span style="width:28px;height:28px;border-radius:8px;background:rgba(16,185,129,0.2);color:var(--accent-emerald-bright);display:flex;align-items:center;justify-content:center;">
+          <i data-lucide="bot" style="width:16px;height:16px;"></i>
+        </span>
+        <div>
+          <div style="font-size:13.5px;line-height:1.15;">LANDguard3 AI</div>
+          <div style="font-size:10px;color:var(--text-muted);font-weight:500;">Landslide Risk Intelligence</div>
+        </div>
+      </div>
+      <button class="icon-close" id="close-chat-btn"><i data-lucide="x"></i></button>
+    </div>
+    <div class="chat-context-bar">
+      <span id="chat-ctx-name">All NER Regions Active</span>
+      <span id="chat-ctx-score">RF-NER-v2.6</span>
+    </div>
+    <div class="chat-messages" id="chat-messages"></div>
+    <div class="chat-quick-chips">
+      <button class="quick-chip" data-q="Why is this location high risk?">Why is this high risk?</button>
+      <button class="quick-chip" data-q="Explain the current risk score.">Explain score</button>
+      <button class="quick-chip" data-q="What emergency actions should district admin take?">Emergency SOP</button>
+      <button class="quick-chip" data-q="Which highways are currently blocked?">Blocked roads</button>
+      <button class="quick-chip" data-q="Show the 72h weather risk outlook">72h forecast</button>
+    </div>
+    <div class="chat-input-row">
+      <input class="input" id="chat-input" placeholder="Ask about risk, slope, rainfall, actions..." />
+      <button class="btn btn-emerald btn-sm" id="chat-send-btn"><i data-lucide="send" style="width:14px;height:14px;"></i></button>
+    </div>
+  </div>
+
+  <!-- Community Alerts Floating Panel -->
+  <div id="alerts-panel" class="right-floating-panel glass">
+    <div class="drawer-header">
+      <div class="drawer-title">
+        <i data-lucide="bell-ring" style="width:16px;height:16px;color:var(--accent-amber);"></i>
+        <span data-i18n="comm_alerts">Community Alerts</span>
+      </div>
+      <button class="icon-close" id="close-alerts-btn"><i data-lucide="x"></i></button>
+    </div>
+    <div class="feed-list" id="alerts-feed-list"></div>
+  </div>
+
+  <!-- Google Earth-style Bottom-Center Globe Controls & Telemetry Bar -->
+  <div id="globe-hud" class="glass">
+    <button class="hud-btn" id="hud-tilt-btn" title="Toggle 3D Horizon Tilt / 2D Top-Down">
+      <span id="hud-tilt-label">3D</span>
+    </button>
+    <button class="hud-btn" id="hud-north-btn" title="Reset Bearing to North">
+      <i data-lucide="compass" style="width:14px;height:14px;"></i>
+    </button>
+    <button class="hud-btn active" id="hud-spin-btn" title="Toggle Earth Rotation">
+      <i data-lucide="globe" style="width:14px;height:14px;"></i>
+    </button>
+    <div class="hud-sep"></div>
+    <button class="hud-btn" id="hud-zoom-in" title="Zoom In"><i data-lucide="plus" style="width:14px;height:14px;"></i></button>
+    <button class="hud-btn" id="hud-zoom-out" title="Zoom Out"><i data-lucide="minus" style="width:14px;height:14px;"></i></button>
+    <div class="hud-sep"></div>
+    <span class="hud-coords" id="hud-coords">21.000°N, 82.000°E · Alt ~12,500 km</span>
+  </div>
+
+  <!-- Bottom-Right Floating Action Bar -->
+  <div id="bottom-right-dock">
+    <button class="dock-circle-btn glass" id="toggle-alerts-btn" title="Community Alerts">
+      <i data-lucide="bell" style="width:18px;height:18px;"></i>
+      <span class="notif-dot" id="alerts-count-badge">6</span>
+    </button>
+    <button class="ai-chat-pill" id="toggle-chat-btn">
+      <i data-lucide="sparkles" style="width:16px;height:16px;color:#059669;"></i>
+      <span data-i18n="btn_ai_chat">AI Chat</span>
+    </button>
+    <button class="dock-circle-btn glass" id="open-broadcast-btn" title="Dispatch Automated SMS / App Warning">
+      <i data-lucide="send" style="width:17px;height:17px;color:var(--accent-cyan);"></i>
+    </button>
+  </div>
+
+  <!-- Command Center Dashboard Modal (PS 26001) -->
+  <div id="dashboard-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="drawer-header" style="padding:16px 22px;">
+        <div class="drawer-title">
+          <i data-lucide="activity" style="color:var(--accent-emerald-bright);"></i>
+          <div>
+            <div style="font-size:16px;">LANDguard3 Command & Predictive Dashboard</div>
+            <div style="font-size:11px;color:var(--text-muted);font-weight:500;">Problem Statement 26001 · Real-time Risk, Roads, Sensors, Satellite & Emergency Prioritization</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <a class="btn btn-ghost btn-sm" href="/static/reports/LANDguard3_Beginner_Report.pdf" download="LANDguard3_Beginner_Report.pdf" style="text-decoration:none;">
+            <i data-lucide="file-down" style="width:13px;height:13px;color:var(--accent-emerald-bright);"></i>
+            <span>Beginner PDF</span>
+          </a>
+          <a class="btn btn-ghost btn-sm" href="/static/reports/LANDguard3_Technical_Report.pdf" download="LANDguard3_Technical_Report.pdf" style="text-decoration:none;">
+            <i data-lucide="file-down" style="width:13px;height:13px;color:var(--accent-cyan);"></i>
+            <span>Technical PDF</span>
+          </a>
+          <span class="src-pill" id="dash-timeline-pill">TODAY</span>
+          <button class="icon-close" id="close-dashboard-btn"><i data-lucide="x"></i></button>
+        </div>
+      </div>
+
+      <div class="dash-tabs">
+        <button class="dash-tab active" data-tab="overview">Overview & Forecast</button>
+        <button class="dash-tab" data-tab="roads">Road Connectivity</button>
+        <button class="dash-tab" data-tab="priority">Emergency Priority</button>
+        <button class="dash-tab" data-tab="sensors">IoT Sensors & Feeds</button>
+      </div>
+
+      <div class="modal-scroll" id="dash-scroll">
+        <div class="kpi-grid" id="dash-kpis"></div>
+
+        <div class="dash-pane active" id="pane-overview">
+          <div class="chart-grid">
+            <div class="chart-card">
+              <h4><span>Weather-Linked 72h Risk Forecast</span><span class="src-pill">Rainfall vs Risk</span></h4>
+              <div class="chart-canvas-wrap"><canvas id="chart-forecast"></canvas></div>
+            </div>
+            <div class="chart-card">
+              <h4><span>Risk Severity Distribution</span><span class="src-pill">20 NER Zones</span></h4>
+              <div class="chart-canvas-wrap"><canvas id="chart-severity"></canvas></div>
+            </div>
+          </div>
+          <div class="chart-grid">
+            <div class="chart-card">
+              <h4><span>State-Wise Maximum Risk Exposure (8 NER States)</span><span class="src-pill">Live RF-ML</span></h4>
+              <div class="chart-canvas-wrap"><canvas id="chart-states"></canvas></div>
+            </div>
+            <div class="chart-card">
+              <h4><span>ML Feature Importance</span><span class="src-pill" id="dash-ml-pill">RF-NER-v2.6</span></h4>
+              <div class="chart-canvas-wrap"><canvas id="chart-features"></canvas></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="dash-pane" id="pane-roads">
+          <div class="chart-card">
+            <h4><span>Major NER Highway Connectivity Status</span><span class="src-pill">Click row to fly on globe</span></h4>
+            <div style="overflow-x:auto;">
+              <table class="data-table" id="roads-table"></table>
+            </div>
+          </div>
+        </div>
+
+        <div class="dash-pane" id="pane-priority">
+          <div class="chart-card">
+            <h4><span>Emergency Response Prioritization Matrix</span><span class="src-pill">Risk + Population + Road Impact</span></h4>
+            <div style="overflow-x:auto;">
+              <table class="data-table" id="priority-table"></table>
+            </div>
+          </div>
+        </div>
+
+        <div class="dash-pane" id="pane-sensors">
+          <div class="chart-card" style="margin-bottom:14px;">
+            <h4><span>Live Field IoT Telemetry Network</span><span class="src-pill" id="sensor-ts">Updating...</span></h4>
+            <div style="overflow-x:auto;">
+              <table class="data-table" id="sensors-table"></table>
+            </div>
+          </div>
+          <div class="chart-card">
+            <h4><span>Satellite, Terrain & Historical Data Integrations</span><span class="src-pill">Multi-Source Fusion</span></h4>
+            <div class="feed-grid" id="feeds-grid"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Automated Multilingual Alert Broadcast Modal -->
+  <div id="broadcast-modal" class="modal-backdrop">
+    <div class="modal-card modal-sm">
+      <div class="drawer-header">
+        <div class="drawer-title">
+          <i data-lucide="radio" style="color:var(--accent-cyan);"></i>
+          <span>Automated Early Warning Broadcast</span>
+        </div>
+        <button class="icon-close" id="close-broadcast-btn"><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-scroll" style="display:flex;flex-direction:column;gap:12px;">
+        <div>
+          <label class="field-label">Target Corridor / Zone</label>
+          <select class="select" id="bc-zone"></select>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div>
+            <label class="field-label">Alert Severity</label>
+            <select class="select" id="bc-severity">
+              <option value="CRITICAL">CRITICAL (Red)</option>
+              <option value="HIGH">HIGH (Orange)</option>
+              <option value="ADVISORY">ADVISORY (Yellow)</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">Message Language</label>
+            <select class="select" id="bc-lang">
+              <option value="en">English (EN)</option>
+              <option value="hi">हिन्दी (HI)</option>
+              <option value="as">অসমীয়া (AS)</option>
+              <option value="bn">বাংলা (BN)</option>
+              <option value="ne">नेपाली (NE)</option>
+              <option value="lus">Mizo (MZ)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="field-label">Notification Channels</label>
+          <div class="chip-grid chip-grid-3">
+            <button type="button" class="chip-btn selected bc-chan" data-ch="SMS">SMS</button>
+            <button type="button" class="chip-btn selected bc-chan" data-ch="App Push">App Push</button>
+            <button type="button" class="chip-btn selected bc-chan" data-ch="DDMA Sirens">DDMA Sirens</button>
+          </div>
+        </div>
+        <div>
+          <label class="field-label">Live Multilingual Message Preview</label>
+          <textarea class="textarea" id="bc-message" rows="3"></textarea>
+        </div>
+        <button class="btn btn-emerald btn-block" id="bc-send-btn">
+          <i data-lucide="send" style="width:14px;height:14px;"></i>
+          <span>Dispatch Early Warning Now</span>
+        </button>
+
+        <div style="border-top:1px solid rgba(255,255,255,0.09);padding-top:10px;">
+          <label class="field-label">Recent Dispatched Broadcasts</label>
+          <div id="bc-history" style="display:flex;flex-direction:column;gap:7px;max-height:155px;overflow-y:auto;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container"></div>
+
+  <!-- Local Offline-Ready Vendor Libraries -->
+  <script src="/static/vendor/maplibre-gl.js"></script>
+  <script src="/static/vendor/lucide.min.js"></script>
+  <script src="/static/vendor/chart.umd.min.js"></script>
+  <script src="/static/vendor/jspdf.umd.min.js"></script>
+  <script src="/static/vendor/jspdf.plugin.autotable.min.js"></script>
+
+  <!-- App Modules -->
+  <script src="/static/js/i18n.js"></script>
+  <script src="/static/js/pdf.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

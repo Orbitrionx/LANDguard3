@@ -1,0 +1,9 @@
+{
+  "name": "LANDguard3 — Landslide Early Warning System",
+  "short_name": "LANDguard3",
+  "description": "AI-Based Early Warning and Landslide Risk Monitoring System for India's North Eastern Region (PS 26001)",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#030710",
+  "theme_color": "#10b981"
+}
